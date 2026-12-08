@@ -11,11 +11,11 @@ const jpeg=fixture(),request=()=>new Request('https://prevent.proconect.online/a
 const result={latitude:47.055,longitude:21.9066667,stamp:'47.055 N 21.9066667 E',address:'',captured_at:'',confidence:'high',warning:''};
 assert.throws(()=>locationResult({...result,latitude:91}));assert.throws(()=>locationResult({...result,longitude:null}));assert.throws(()=>locationResult({...result,stamp:''}));
 assert.equal((await photoLocation(request(),{},imageType)).status,503);
-assert.equal((await photoLocation(new Request('https://example.test',{method:'POST',body:'not a photo'}),{OPENAI_API_KEY:'test'},imageType)).status,415);
-let calls=0;const fake=async(url,options)=>{calls++;const b=JSON.parse(options.body);assert.equal(b.store,false);assert.equal(b.text.format.strict,true);assert.ok(b.input[0].content[1].image_url.startsWith('data:image/jpeg;base64,'));return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(result)}]}]});};
-assert.deepEqual(await (await photoLocation(request(),{OPENAI_API_KEY:'test'},imageType,fake)).json(),result);assert.equal(calls,1);
-assert.equal((await photoLocation(request(),{OPENAI_API_KEY:'test'},imageType,async()=>new Response('',{status:429}))).status,429);
-assert.equal((await photoLocation(request(),{OPENAI_API_KEY:'test'},imageType,async()=>Response.json({status:'incomplete'}))).status,422);
+assert.equal((await photoLocation(new Request('https://example.test',{method:'POST',body:'not a photo'}),{ANTHROPIC_API_KEY:'test'},imageType)).status,415);
+let calls=0;const fake=async(url,options)=>{calls++;const b=JSON.parse(options.body);assert.equal(url,'https://api.anthropic.com/v1/messages');assert.equal(b.model,'claude-haiku-5-5');assert.equal(options.headers['x-api-key'],'test');assert.equal(b.output_config.format.type,'json_schema');assert.equal(b.messages[0].content[1].source.media_type,'image/jpeg');assert.ok(b.messages[0].content[1].source.data);return Response.json({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify(result)}]});};
+assert.deepEqual(await (await photoLocation(request(),{ANTHROPIC_API_KEY:'test'},imageType,fake)).json(),result);assert.equal(calls,1);
+assert.equal((await photoLocation(request(),{ANTHROPIC_API_KEY:'test'},imageType,async()=>new Response('',{status:429}))).status,429);
+assert.equal((await photoLocation(request(),{ANTHROPIC_API_KEY:'test'},imageType,async()=>Response.json({stop_reason:'max_tokens',content:[]}))).status,422);
 const env={ALLOWED_CLIENT_IP:'92.180.22.209',ALLOWED_ORIGINS:'https://prevent.proconect.online'};
 assert.equal((await worker.fetch(request(),env)).status,403);
 const req=new Request(request(),{headers:{'CF-Connecting-IP':env.ALLOWED_CLIENT_IP}});assert.equal((await worker.fetch(req,env)).status,403);
